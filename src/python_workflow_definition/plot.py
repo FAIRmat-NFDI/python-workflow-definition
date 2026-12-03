@@ -1,16 +1,16 @@
-from IPython.display import SVG, display
-import networkx as nx
+from typing import Any
 
+import networkx as nx
+from IPython.display import SVG, display
 
 from python_workflow_definition.models import PythonWorkflowDefinitionWorkflow
 from python_workflow_definition.purepython import group_edges
 from python_workflow_definition.shared import (
-    get_kwargs,
-    convert_nodes_list_to_dict,
-    NODES_LABEL,
     EDGES_LABEL,
+    NODES_LABEL,
     SOURCE_LABEL,
     SOURCE_PORT_LABEL,
+    convert_nodes_list_to_dict,
 )
 
 
@@ -26,7 +26,7 @@ def plot(file_name: str):
 
     for edge_tuple in total_lst:
         target_node, edge_dict = edge_tuple
-        edge_label_dict = {}
+        edge_label_dict: dict[Any, list] = {}
         for k, v in edge_dict.items():
             if v[SOURCE_LABEL] not in edge_label_dict:
                 edge_label_dict[v[SOURCE_LABEL]] = []

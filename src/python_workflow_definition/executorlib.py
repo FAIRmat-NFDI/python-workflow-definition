@@ -1,22 +1,18 @@
 from concurrent.futures import Executor
 from importlib import import_module
 from inspect import isfunction
-
+from typing import Any
 
 from python_workflow_definition.models import PythonWorkflowDefinitionWorkflow
+from python_workflow_definition.purepython import group_edges, resort_total_lst
 from python_workflow_definition.shared import (
-    get_dict,
-    get_list,
-    get_kwargs,
-    get_source_handles,
-    convert_nodes_list_to_dict,
-    remove_result,
-    NODES_LABEL,
     EDGES_LABEL,
+    NODES_LABEL,
     SOURCE_LABEL,
     SOURCE_PORT_LABEL,
+    convert_nodes_list_to_dict,
+    remove_result,
 )
-from python_workflow_definition.purepython import resort_total_lst, group_edges
 
 
 def get_item(obj, key):
@@ -25,9 +21,9 @@ def get_item(obj, key):
 
 def _get_value(result_dict: dict, nodes_new_dict: dict, link_dict: dict, exe: Executor):
     source, source_handle = link_dict[SOURCE_LABEL], link_dict[SOURCE_PORT_LABEL]
-    if source in result_dict.keys():
+    if source in result_dict:
         result = result_dict[source]
-    elif source in nodes_new_dict.keys():
+    elif source in nodes_new_dict:
         result = nodes_new_dict[source]
     else:
         raise KeyError()
@@ -47,8 +43,9 @@ def load_workflow_json(file_name: str, exe: Executor):
     edges_new_lst = content[EDGES_LABEL]
     nodes_new_dict = {}
 
+    nodes_types_dict = {int(n["id"]): n["type"] for n in content[NODES_LABEL]}
     for k, v in convert_nodes_list_to_dict(nodes_list=content[NODES_LABEL]).items():
-        if isinstance(v, str) and "." in v:
+        if nodes_types_dict[int(k)] == "function" and isinstance(v, str) and "." in v:
             p, m = v.rsplit(".", 1)
             mod = import_module(p)
             nodes_new_dict[int(k)] = getattr(mod, m)
@@ -58,7 +55,7 @@ def load_workflow_json(file_name: str, exe: Executor):
     total_lst = group_edges(edges_new_lst)
     total_new_lst = resort_total_lst(total_lst=total_lst, nodes_dict=nodes_new_dict)
 
-    result_dict = {}
+    result_dict: dict[Any, Any] = {}
     last_key = None
     for lst in total_new_lst:
         node = nodes_new_dict[lst[0]]

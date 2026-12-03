@@ -1,25 +1,27 @@
-from importlib import import_module
 import traceback
+from dataclasses import replace
+from importlib import import_module
+from typing import Any
 
 from aiida import orm
 from aiida_pythonjob.data.serializer import general_serializer
-from aiida_workgraph import WorkGraph, task, Task, namespace
+from aiida_workgraph import Task, WorkGraph, namespace, task
 from aiida_workgraph.socket import TaskSocketNamespace
-from dataclasses import replace
-from node_graph.node_spec import SchemaSource
+from node_graph.task_spec import SchemaSource
+
 from python_workflow_definition.models import PythonWorkflowDefinitionWorkflow
 from python_workflow_definition.shared import (
-    convert_nodes_list_to_dict,
-    update_node_names,
-    set_result_node,
-    NODES_LABEL,
     EDGES_LABEL,
+    NODES_LABEL,
     SOURCE_LABEL,
     SOURCE_PORT_LABEL,
     TARGET_LABEL,
     TARGET_PORT_LABEL,
-    VERSION_NUMBER,
     VERSION_LABEL,
+    VERSION_NUMBER,
+    convert_nodes_list_to_dict,
+    set_result_node,
+    update_node_names,
 )
 
 
@@ -30,10 +32,15 @@ def load_workflow_json(file_name: str) -> WorkGraph:
     wg = WorkGraph()
     task_name_mapping = {}
 
+    nodes_types_dict = {int(n["id"]): n["type"] for n in data[NODES_LABEL]}
     for id, identifier in convert_nodes_list_to_dict(
         nodes_list=data[NODES_LABEL]
     ).items():
-        if isinstance(identifier, str) and "." in identifier:
+        if (
+            nodes_types_dict[int(id)] == "function"
+            and isinstance(identifier, str)
+            and "." in identifier
+        ):
             p, m = identifier.rsplit(".", 1)
             mod = import_module(p)
             func = getattr(mod, m)
@@ -84,15 +91,14 @@ def load_workflow_json(file_name: str) -> WorkGraph:
     return wg
 
 
-def write_workflow_json(wg: WorkGraph, file_name: str) -> dict:
-    data = {NODES_LABEL: [], EDGES_LABEL: []}
+def write_workflow_json(wg: WorkGraph, file_name: str) -> None:
+    data: dict[str, Any] = {NODES_LABEL: [], EDGES_LABEL: []}
     node_name_mapping = {}
     data_node_name_mapping = {}
     i = 0
     GRAPH_LEVEL_NAMES = ["graph_inputs", "graph_outputs", "graph_ctx"]
 
     for node in wg.tasks:
-
         if node.name in GRAPH_LEVEL_NAMES:
             continue
 
@@ -109,9 +115,9 @@ def write_workflow_json(wg: WorkGraph, file_name: str) -> dict:
         # if the from socket is the default result, we set it to None
         if link_data["from_socket"] == "result":
             link_data["from_socket"] = None
-        link_data[TARGET_LABEL] = node_name_mapping[link_data.pop("to_node")]
+        link_data[TARGET_LABEL] = node_name_mapping[link_data.pop("to_task")]
         link_data[TARGET_PORT_LABEL] = link_data.pop("to_socket")
-        link_data[SOURCE_LABEL] = node_name_mapping[link_data.pop("from_node")]
+        link_data[SOURCE_LABEL] = node_name_mapping[link_data.pop("from_task")]
         link_data[SOURCE_PORT_LABEL] = link_data.pop("from_socket")
         data[EDGES_LABEL].append(link_data)
 

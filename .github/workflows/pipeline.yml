@@ -19,14 +19,30 @@ jobs:
         options: "--check --diff"
         src: ./example_workflows/quantum_espresso/qe_xml_parser/src/qe_xml_parser
 
+  mypy:
+    needs: [black]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          architecture: x64
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install mypy
+        run: pip install mypy
+      - name: Test
+        run: mypy --ignore-missing-imports src/python_workflow_definition
+
   pip_check:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Conda config
       run: echo -e "channels:\n  - conda-forge\n" > .condarc
     - name: Setup Mambaforge
-      uses: conda-incubator/setup-miniconda@v3
+      uses: conda-incubator/setup-miniconda@v4
       with:
         python-version: "3.12"
         miniforge-version: latest
@@ -41,10 +57,10 @@ jobs:
   nfdi4ing:
     runs-on: ubuntu-22.04
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Conda config
       run: echo -e "channels:\n  - conda-forge\n" > .condarc
-    - uses: conda-incubator/setup-miniconda@v3
+    - uses: conda-incubator/setup-miniconda@v4
       with:
         python-version: "3.12"
         miniforge-version: latest
@@ -69,6 +85,7 @@ jobs:
         cd example_workflows/nfdi/
         papermill aiida.ipynb aiida_out.ipynb -k "python3"
         papermill cwl.ipynb cwl_out.ipynb -k "python3"
+        papermill executorlib.ipynb executorlib_out.ipynb -k "python3"
         papermill jobflow.ipynb jobflow_out.ipynb -k "python3"
         papermill pyiron_base.ipynb pyiron_base_out.ipynb -k "python3"
         papermill pyiron_workflow.ipynb pyiron_workflow_out.ipynb -k "python3"
@@ -77,13 +94,13 @@ jobs:
   quantumespresso:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Setup environment
       shell: bash -l {0}
       run: |
         echo -e "channels:\n  - conda-forge\n" > .condarc
         tail --lines=+4 example_workflows/quantum_espresso/environment.yml >> binder/environment.yml
-    - uses: conda-incubator/setup-miniconda@v3
+    - uses: conda-incubator/setup-miniconda@v4
       with:
         python-version: "3.12"
         miniforge-version: latest
@@ -104,6 +121,7 @@ jobs:
         cd example_workflows/quantum_espresso
         papermill aiida.ipynb aiida_out.ipynb -k "python3"
         papermill cwl.ipynb cwl_out.ipynb -k "python3"
+        papermill executorlib.ipynb executorlib_out.ipynb -k "python3"
         papermill jobflow.ipynb jobflow_out.ipynb -k "python3"
         papermill pyiron_base.ipynb pyiron_base_out.ipynb -k "python3"
         papermill pyiron_workflow.ipynb pyiron_workflow_out.ipynb -k "python3"
@@ -112,10 +130,10 @@ jobs:
   arithmetic:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Conda config
       run: echo -e "channels:\n  - conda-forge\n" > .condarc
-    - uses: conda-incubator/setup-miniconda@v3
+    - uses: conda-incubator/setup-miniconda@v4
       with:
         python-version: "3.12"
         miniforge-version: latest
@@ -133,6 +151,7 @@ jobs:
         cd example_workflows/arithmetic
         papermill aiida.ipynb aiida_out.ipynb -k "python3"
         papermill cwl.ipynb cwl_out.ipynb -k "python3"
+        papermill executorlib.ipynb executorlib_out.ipynb -k "python3"
         papermill jobflow.ipynb jobflow_out.ipynb -k "python3"
         papermill pyiron_base.ipynb pyiron_base_out.ipynb -k "python3"
         papermill pyiron_workflow.ipynb pyiron_workflow_out.ipynb -k "python3"
@@ -141,10 +160,10 @@ jobs:
   documentation:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Conda config
       run: echo -e "channels:\n  - conda-forge\n" > .condarc
-    - uses: conda-incubator/setup-miniconda@v3
+    - uses: conda-incubator/setup-miniconda@v4
       with:
         python-version: "3.12"
         miniforge-version: latest
@@ -156,6 +175,73 @@ jobs:
         cp documentation/_config.yml .
         cp documentation/_toc.yml .
         cp documentation/*.md .
+        cp documentation/*.png .
         jupyter-book build . --path-output public
         mv public/_build/html public_html
         touch public_html/.nojekyll
+
+  unittest_matrix:
+    runs-on: ${{ matrix.operating-system }}
+    strategy:
+      matrix:
+        include:
+        - operating-system: macos-latest
+          python-version: '3.12'
+
+        - operating-system: ubuntu-latest
+          python-version: '3.12'
+
+        - operating-system: ubuntu-latest
+          python-version: '3.11'
+
+    steps:
+    - uses: actions/checkout@v6
+    - name: Setup environment
+      shell: bash -l {0}
+      run: |
+        echo -e "channels:\n  - conda-forge\n" > .condarc
+        sed '/- python/d' binder/environment.yml > environment.yml
+    - name: Setup Mambaforge
+      uses: conda-incubator/setup-miniconda@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+        miniforge-version: latest
+        condarc-file: .condarc
+        environment-file: environment.yml
+    - name: Test
+      shell: bash -l {0}
+      timeout-minutes: 30
+      run: |
+        verdi presto --profile-name pwd
+        pip install . --no-deps --no-build-isolation
+        python -m unittest discover tests
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - name: Setup environment
+      shell: bash -l {0}
+      run: |
+        echo -e "channels:\n  - conda-forge\n" > .condarc
+        sed '/- python/d' binder/environment.yml > environment.yml
+        echo '- coverage' >> environment.yml
+    - name: Setup Mambaforge
+      uses: conda-incubator/setup-miniconda@v4
+      with:
+        python-version: '3.12'
+        miniforge-version: latest
+        condarc-file: .condarc
+        environment-file: environment.yml
+    - name: Test
+      shell: bash -l {0}
+      timeout-minutes: 30
+      run: |
+        verdi presto --profile-name pwd
+        pip install . --no-deps --no-build-isolation
+        coverage run
+        coverage xml
+    - name: Upload coverage reports to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}

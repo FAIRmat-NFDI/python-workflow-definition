@@ -1,9 +1,16 @@
-from pathlib import Path
-from typing import List, Union, Optional, Literal, Any, Annotated, Type, TypeVar, Dict
-from pydantic import BaseModel, Field, field_validator, field_serializer
-from pydantic import ValidationError
 import json
 import logging
+from pathlib import Path
+from typing import Annotated, Any, Literal, TypeVar
+
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    field_serializer,
+    field_validator,
+)
+from typing_extensions import TypeAliasType
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +23,13 @@ __all__ = (
     "PythonWorkflowDefinitionFunctionNode",
     "PythonWorkflowDefinitionEdge",
     "PythonWorkflowDefinitionWorkflow",
+)
+
+
+JsonPrimitive = str | int | float | bool | None
+AllowableDefaults = TypeAliasType(
+    "AllowableDefaults",
+    "JsonPrimitive | dict[str, AllowableDefaults] | list[AllowableDefaults]",
 )
 
 
@@ -33,7 +47,7 @@ class PythonWorkflowDefinitionInputNode(PythonWorkflowDefinitionBaseNode):
 
     type: Literal["input"]
     name: str
-    value: Optional[Any] = None
+    value: AllowableDefaults | None = None
 
 
 class PythonWorkflowDefinitionOutputNode(PythonWorkflowDefinitionBaseNode):
@@ -52,9 +66,14 @@ class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
     type: Literal["function"]
     value: str  # Expected format: 'module.function'
 
-    # Added to support data parsing from execution results
-    output: Optional[Union[Dict[str, Any], Any]] = None
-    working_directory: Optional[str] = None
+    output: Any = Field(
+        default=None,
+        description="Optional captured output from an execution of this function.",
+    )
+    working_directory: str | None = Field(
+        default=None,
+        description="Optional working-directory path associated with an execution.",
+    )
 
     @field_validator("value")
     @classmethod
@@ -70,11 +89,9 @@ class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
 
 # Discriminated Union for Nodes
 PythonWorkflowDefinitionNode = Annotated[
-    Union[
-        PythonWorkflowDefinitionInputNode,
-        PythonWorkflowDefinitionOutputNode,
-        PythonWorkflowDefinitionFunctionNode,
-    ],
+    PythonWorkflowDefinitionInputNode
+    | PythonWorkflowDefinitionOutputNode
+    | PythonWorkflowDefinitionFunctionNode,
     Field(discriminator="type"),
 ]
 
@@ -83,13 +100,13 @@ class PythonWorkflowDefinitionEdge(BaseModel):
     """Model for edges connecting nodes."""
 
     target: int
-    targetPort: Optional[str] = None
+    targetPort: str | None = None
     source: int
-    sourcePort: Optional[str] = None
+    sourcePort: str | None = None
 
     @field_validator("sourcePort", mode="before")
     @classmethod
-    def handle_default_source(cls, v: Any) -> Optional[str]:
+    def handle_default_source(cls, v: Any) -> str | None:
         """
         Transforms incoming None/null for sourcePort to INTERNAL_DEFAULT_HANDLE.
         Runs before standard validation.
@@ -107,7 +124,7 @@ class PythonWorkflowDefinitionEdge(BaseModel):
         return v
 
     @field_serializer("sourcePort")
-    def serialize_source_handle(self, v: Optional[str]) -> Optional[str]:
+    def serialize_source_handle(self, v: str | None) -> str | None:
         """
         SERIALIZATION (Output): Converts internal INTERNAL_DEFAULT_HANDLE ("__result__")
         back to None.
@@ -121,13 +138,13 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
     """The main workflow model."""
 
     version: str
-    nodes: List[PythonWorkflowDefinitionNode]
-    edges: List[PythonWorkflowDefinitionEdge]
+    nodes: list[PythonWorkflowDefinitionNode]
+    edges: list[PythonWorkflowDefinitionEdge]
 
     def dump_json(
         self,
         *,
-        indent: Optional[int] = 2,
+        indent: int | None = 2,
         **kwargs,
     ) -> str:
         """
@@ -161,9 +178,9 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
 
     def dump_json_file(
         self,
-        file_name: Union[str, Path],
+        file_name: str | Path,
         *,
-        indent: Optional[int] = 2,
+        indent: int | None = 2,
         **kwargs,
     ) -> None:
         """
@@ -186,14 +203,14 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
             with open(file_name, "w", encoding="utf-8") as f:
                 f.write(json_string)
             logger.info(f"Successfully wrote workflow model to {file_name}.")
-        except IOError as e:
+        except OSError as e:
             logger.error(
                 f"Error writing workflow model to file {file_name}: {e}", exc_info=True
             )
             raise
 
     @classmethod
-    def load_json_str(cls: Type[T], json_data: Union[str, bytes]) -> dict:
+    def load_json_str(cls: type[T], json_data: str | bytes) -> dict:
         """
         Loads and validates workflow data from a JSON string or bytes.
 
@@ -229,7 +246,7 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
             raise
 
     @classmethod
-    def load_json_file(cls: Type[T], file_name: Union[str, Path]) -> dict:
+    def load_json_file(cls: type[T], file_name: str | Path) -> dict:
         """
         Loads and validates workflow data from a JSON file.
 
@@ -253,6 +270,6 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
         except FileNotFoundError:
             logger.error(f"JSON file not found: {file_name}", exc_info=True)
             raise
-        except IOError as e:
+        except OSError as e:
             logger.error(f"Error reading JSON file {file_name}: {e}", exc_info=True)
             raise

@@ -1,5 +1,6 @@
 # Python Workflow Definition
 [![Pipeline](https://github.com/pythonworkflow/python-workflow-definition/actions/workflows/pipeline.yml/badge.svg)](https://github.com/pythonworkflow/python-workflow-definition/actions/workflows/pipeline.yml)
+[![codecov](https://codecov.io/github/pythonworkflow/python-workflow-definition/graph/badge.svg?token=3JXD1GN8LG)](https://codecov.io/github/pythonworkflow/python-workflow-definition)
 [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/pythonworkflow/python-workflow-definition/HEAD)
 [![DOI](https://zenodo.org/badge/945869529.svg)](https://doi.org/10.5281/zenodo.15516179)
 
@@ -14,6 +15,23 @@ Each workflow consists of three files, a Python module which defines the individ
 the connections between the different Python functions and a conda environment file to define the software dependencies.
 The files are not intended to be human readable, but rather interact as a machine readable exchange format between the 
 different workflow engines to enable interoperability. 
+
+## Supported Workflow Frameworks
+The following workflow management systems and execution engines are currently supported. "Import from PWD" means a
+`workflow.json` can be loaded and executed by that engine; "Export to PWD" means a workflow defined natively in that
+engine can be converted to a `workflow.json`:
+
+| Name                                                                  | Import from Python Workflow Definition              | Export to Python Workflow Definition |
+|------------------------------------------------------------------------|-------------------------------------------------------|:---------------------------------------:|
+| [aiida-workgraph](https://github.com/aiidateam/aiida-workgraph)        | ✅                                                     | ✅                                       |
+| [jobflow](https://github.com/materialsproject/jobflow)                 | ✅                                                     | ✅                                       |
+| [pyiron_base](https://github.com/pyiron/pyiron_base)                   | ✅                                                     | ✅                                       |
+| [pyiron_workflow](https://github.com/pyiron/pyiron_workflow)           | ✅                                                     | ✅                                       |
+| [executorlib](https://github.com/pyiron/executorlib)                   | supported, but the workflow is executed directly       | ✅ [^1]                                  |
+| [Python](https://www.python.org)                                       | supported, but the workflow is executed directly       | ❌                                       |
+| [CWL](https://github.com/common-workflow-language/)                    | supported, but inputs are stored in pickle files        | ❌                                       |
+
+[^1]: executorlib's export support is built into the `executorlib` package itself (`SingleNodeExecutor(export_workflow_filename=...)`), rather than shipped as part of `python_workflow_definition` as for the other supported frameworks above. See [`example_workflows/arithmetic/executorlib.ipynb`](example_workflows/arithmetic/executorlib.ipynb).
 
 ## Installation
 The Python Workflow Definition can either be installed via pypi or via conda. For the [pypi installation](https://pypi.org/project/python-workflow-definition/) use:
@@ -31,7 +49,8 @@ As a first example we define two Python functions which add multiple inputs:
 ```python
 def get_sum(x, y):
     return x + y
-    
+
+
 def get_prod_and_div(x: float, y: float) -> dict:
     return {"prod": x * y, "div": x / y}
 ```
