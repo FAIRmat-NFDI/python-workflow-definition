@@ -57,3 +57,8 @@ uv run --python 3.12 --with black black --check src/python_workflow_definition/m
 
 The optional engine integrations and notebook workflows require their own
 environments and remain part of upstream's CI validation.
+
+Local validation on 3 December 2026: 45 tests passed (22 subtests), including a
+repeats with Pydantic 2.7.4 and the minimum supported release, 2.7.0; model Ruff and Black checks
+passed. The downstream NOMAD parser's 36 tests passed against the synchronized
+fork without implementation changes.
